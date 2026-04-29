@@ -216,6 +216,9 @@ pub enum WindowEvent {
     PerformKeyAssignment(config::keyassignment::KeyAssignment),
 
     AdviseModifiersLedStatus(Modifiers, KeyboardLedStatus),
+
+    /// Called when the window has moved to a different display/monitor
+    DisplayChanged(crate::screen::ScreenInfo),
 }
 
 pub struct WindowEventSender {

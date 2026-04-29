@@ -198,6 +198,42 @@ impl UserData for GuiWin {
                 .notify(TermWindowNotif::SetConfigOverrides(value));
             Ok(())
         });
+        methods.add_async_method("get_current_screen", |_, this, _: ()| async move {
+            let (tx, rx) = smol::channel::bounded(1);
+            this.window.notify(TermWindowNotif::GetCurrentScreen(tx));
+            let info = rx
+                .recv()
+                .await
+                .map_err(|e| anyhow::anyhow!("{:#}", e))
+                .map_err(luaerr)?;
+
+            #[derive(FromDynamic, ToDynamic)]
+            struct Screen {
+                name: String,
+                x: isize,
+                y: isize,
+                width: isize,
+                height: isize,
+                scale: f64,
+                max_fps: Option<usize>,
+                effective_dpi: Option<f64>,
+            }
+            impl_lua_conversion_dynamic!(Screen);
+
+            match info {
+                Some(info) => Ok(Some(Screen {
+                    name: info.name,
+                    x: info.rect.origin.x,
+                    y: info.rect.origin.y,
+                    width: info.rect.size.width,
+                    height: info.rect.size.height,
+                    scale: info.scale,
+                    max_fps: info.max_fps,
+                    effective_dpi: info.effective_dpi,
+                })),
+                None => Ok(None),
+            }
+        });
         methods.add_async_method("is_focused", |_, this, _: ()| async move {
             let (tx, rx) = smol::channel::bounded(1);
             this.window

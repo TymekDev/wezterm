@@ -3055,8 +3055,28 @@ impl WindowView {
                 // event that will in turn trigger an invalidation
                 // and a repaint.
                 inner.screen_changed = false;
+
+                // Emit a DisplayChanged event with the new screen's info
+                let screen_info = inner.window.as_ref().map(|window| {
+                    let window = window.load();
+                    unsafe {
+                        let screen: id = msg_send![*window, screen];
+                        crate::os::macos::connection::nsscreen_to_screen_info(screen)
+                    }
+                });
+
                 drop(inner);
                 Self::did_resize(view, sel, nil);
+
+                if let Some(info) = screen_info {
+                    if let Some(this) = Self::get_this(view) {
+                        this.inner
+                            .borrow_mut()
+                            .events
+                            .dispatch(WindowEvent::DisplayChanged(info));
+                    }
+                }
+
                 return;
             }
 

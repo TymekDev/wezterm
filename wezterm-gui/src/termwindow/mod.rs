@@ -135,6 +135,7 @@ pub enum TermWindowNotif {
         again: bool,
     },
     GetConfigOverrides(Sender<wezterm_dynamic::Value>),
+    GetCurrentScreen(Sender<Option<::window::screen::ScreenInfo>>),
     SetConfigOverrides(wezterm_dynamic::Value),
     CancelOverlayForPane(PaneId),
     CancelOverlayForTab {
@@ -366,6 +367,7 @@ pub struct TermWindow {
     pub window: Option<Window>,
     pub config: ConfigHandle,
     pub config_overrides: wezterm_dynamic::Value,
+    current_screen_info: Option<::window::screen::ScreenInfo>,
     os_parameters: Option<parameters::Parameters>,
     /// When we most recently received keyboard focus
     pub focused: Option<Instant>,
@@ -692,6 +694,7 @@ impl TermWindow {
             window_background,
             config: config.clone(),
             config_overrides: wezterm_dynamic::Value::default(),
+            current_screen_info: None,
             palette: None,
             focused: None,
             mux_window_id,
@@ -1056,6 +1059,11 @@ impl TermWindow {
                 Ok(true)
             }
             WindowEvent::DraggedFile(_) => Ok(true),
+            WindowEvent::DisplayChanged(screen_info) => {
+                self.current_screen_info = Some(screen_info);
+                self.emit_window_event("window-display-changed", None);
+                Ok(true)
+            }
         }
     }
 
@@ -1181,6 +1189,16 @@ impl TermWindow {
                 tx.try_send(self.config_overrides.clone())
                     .map_err(chan_err)
                     .context("send GetConfigOverrides response")?;
+            }
+            TermWindowNotif::GetCurrentScreen(tx) => {
+                let info = self.current_screen_info.clone().or_else(|| {
+                    Connection::get()
+                        .and_then(|conn| conn.screens().ok())
+                        .map(|screens| screens.active)
+                });
+                tx.try_send(info)
+                    .map_err(chan_err)
+                    .context("send GetCurrentScreen response")?;
             }
             TermWindowNotif::SetConfigOverrides(value) => {
                 if value != self.config_overrides {
